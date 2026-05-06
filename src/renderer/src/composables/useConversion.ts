@@ -2,6 +2,16 @@ import { onMounted, onUnmounted } from 'vue'
 import { useConversionStore } from '../stores/conversion'
 
 const BATCH_SIZE = 2
+const TIMEOUT_MS = 5 * 60 * 1000 // 5 min
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return Promise.race([
+    promise,
+    new Promise<T>((_, reject) =>
+      setTimeout(() => reject(new Error('Превышено время конвертации')), ms)
+    ),
+  ])
+}
 
 export function useConversion() {
   const store = useConversionStore()
@@ -25,18 +35,30 @@ export function useConversion() {
       while (queue.length) {
         const job = queue.shift()!
         store.markConverting(job.id)
-        const result = await window.api.convertFile(job, store.outputFolder)
-        if (result.success && result.outputPath) {
-          store.markDone(job.id, result.outputPath)
-        } else {
-          store.markFailed(job.id, result.error ?? 'Unknown error')
+        try {
+          // spread to plain object so Vue Proxy doesn't cause IPC serialization issues
+          const plainJob = { ...job }
+          const result = await withTimeout(
+            window.api.convertFile(plainJob, store.outputFolder),
+            TIMEOUT_MS,
+          )
+          if (result.success && result.outputPath) {
+            store.markDone(job.id, result.outputPath)
+          } else {
+            store.markFailed(job.id, result.error ?? 'Unknown error')
+          }
+        } catch (err) {
+          store.markFailed(job.id, String(err))
         }
       }
     }
 
-    const workers = Array.from({ length: BATCH_SIZE }, () => worker())
-    await Promise.all(workers)
-    store.setAppStatus('complete')
+    try {
+      const workers = Array.from({ length: BATCH_SIZE }, () => worker())
+      await Promise.all(workers)
+    } finally {
+      store.setAppStatus('complete')
+    }
   }
 
   function cancelAll(): void {

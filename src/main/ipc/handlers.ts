@@ -9,9 +9,13 @@ const store = new Store<{ outputFolder?: string }>()
 
 export function registerHandlers(mainWindow: BrowserWindow): void {
   ipcMain.handle(CHANNELS.CONVERT_FILE, async (_e, job: ConversionJob, outputDir: string) => {
-    return runConversion(job, outputDir, (jobId, progress) => {
-      mainWindow.webContents.send(CHANNELS.CONVERSION_PROGRESS, { jobId, progress })
-    })
+    try {
+      return await runConversion(job, outputDir, (jobId, progress) => {
+        mainWindow.webContents.send(CHANNELS.CONVERSION_PROGRESS, { jobId, progress })
+      })
+    } catch (err) {
+      return { success: false, error: String(err) }
+    }
   })
 
   ipcMain.on(CHANNELS.CANCEL_CONVERSION, (_e, jobId: string) => {
