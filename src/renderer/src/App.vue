@@ -32,10 +32,7 @@ function onFiles(paths: string[]) {
 
 function openOutput() {
   if (store.outputFolder) {
-    // Open folder via shell — use electron shell through a data URL trick
-    const a = document.createElement('a')
-    a.href = `file://${store.outputFolder}`
-    a.click()
+    window.api.openOutputFolder(store.outputFolder)
   }
 }
 

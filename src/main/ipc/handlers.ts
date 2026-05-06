@@ -1,4 +1,4 @@
-import { ipcMain, dialog, BrowserWindow } from 'electron'
+import { ipcMain, dialog, shell, BrowserWindow } from 'electron'
 import { CHANNELS } from './channels'
 import { runConversion, cancelConversion } from '../converters'
 import { isLibreOfficeAvailable, getLibreOfficePath } from '../utils/libreoffice-path'
@@ -68,6 +68,10 @@ export function registerHandlers(mainWindow: BrowserWindow): void {
     available: isLibreOfficeAvailable(),
     path: getLibreOfficePath() ?? undefined,
   }))
+
+  ipcMain.handle(CHANNELS.OPEN_OUTPUT_FOLDER, (_e, folderPath: string) => {
+    return shell.openPath(folderPath)
+  })
 
   ipcMain.on(CHANNELS.WINDOW_CONTROL, (_e, action: 'minimize' | 'maximize' | 'close') => {
     if (action === 'minimize') mainWindow.minimize()

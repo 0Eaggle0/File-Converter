@@ -8,4 +8,5 @@ export const CHANNELS = {
   SET_OUTPUT_FOLDER: 'set-output-folder',
   CONVERSION_PROGRESS: 'conversion-progress',
   WINDOW_CONTROL: 'window-control',
+  OPEN_OUTPUT_FOLDER: 'open-output-folder',
 } as const

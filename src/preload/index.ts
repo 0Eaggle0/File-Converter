@@ -32,6 +32,9 @@ const api = {
 
   windowControl: (action: 'minimize' | 'maximize' | 'close'): void =>
     ipcRenderer.send(CHANNELS.WINDOW_CONTROL, action),
+
+  openOutputFolder: (folderPath: string): Promise<string> =>
+    ipcRenderer.invoke(CHANNELS.OPEN_OUTPUT_FOLDER, folderPath),
 }
 
 contextBridge.exposeInMainWorld('api', api)
