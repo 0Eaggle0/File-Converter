@@ -2,6 +2,10 @@ import { app, BrowserWindow, shell } from 'electron'
 import { join } from 'path'
 import { registerHandlers } from './ipc/handlers'
 
+const iconPath = app.isPackaged
+  ? join(process.resourcesPath, 'icon.ico')
+  : join(__dirname, '../../resources/icon.ico')
+
 function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
     width: 960,
@@ -10,6 +14,7 @@ function createWindow(): BrowserWindow {
     minHeight: 520,
     show: false,
     frame: false,
+    icon: iconPath,
     backgroundColor: '#0d0d0f',
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
