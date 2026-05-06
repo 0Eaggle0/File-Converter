@@ -1,0 +1,36 @@
+# Dependencies
+node_modules/
+
+# Build output
+out/
+dist/
+
+# electron-builder cache
+.electron-builder-cache/
+
+# Logs
+*.log
+npm-debug.log*
+electron-builder.log
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editor
+.vscode/
+*.local
+*.suo
+*.user
+
+# Env
+.env
+.env.*
+
+# Diagnostics / temp scripts
+diagnose*.js
+diagnose*.json
+test_minimal*.js
+D:/diagnose*.json
+D:/minimal_test*.json
