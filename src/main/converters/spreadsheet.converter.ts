@@ -1,6 +1,6 @@
 import { readFile, writeFile } from 'fs/promises'
 import * as XLSX from 'xlsx'
-import type { ConversionResult } from '../../renderer/src/types'
+import type { ConversionResult } from '../../shared/types'
 
 export async function convertSpreadsheet(
   sourcePath: string,

@@ -2,7 +2,7 @@ import { readFile, writeFile } from 'fs/promises'
 import { BrowserWindow } from 'electron'
 import mammoth from 'mammoth'
 import pdfParse from 'pdf-parse'
-import type { ConversionResult } from '../../renderer/src/types'
+import type { ConversionResult } from '../../shared/types'
 
 async function htmlToPdf(html: string, outputPath: string): Promise<void> {
   const win = new BrowserWindow({ show: false, webPreferences: { offscreen: true } })

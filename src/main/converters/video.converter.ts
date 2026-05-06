@@ -1,6 +1,6 @@
 import Ffmpeg from 'fluent-ffmpeg'
 import { getFFmpegPath } from '../utils/ffmpeg-path'
-import type { ConversionResult } from '../../renderer/src/types'
+import type { ConversionResult } from '../../shared/types'
 
 const VIDEO_OPTIONS: Record<string, string[]> = {
   mp4:  ['-codec:v', 'libx264', '-crf', '23', '-codec:a', 'aac'],

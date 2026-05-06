@@ -3,7 +3,7 @@ import { CHANNELS } from './channels'
 import { runConversion, cancelConversion } from '../converters'
 import { isLibreOfficeAvailable, getLibreOfficePath } from '../utils/libreoffice-path'
 import Store from 'electron-store'
-import type { ConversionJob } from '../../renderer/src/types'
+import type { ConversionJob } from '../../shared/types'
 
 const store = new Store<{ outputFolder?: string }>()
 
@@ -28,6 +28,28 @@ export function registerHandlers(mainWindow: BrowserWindow): void {
       return result.filePaths[0]
     }
     return null
+  })
+
+  ipcMain.handle(CHANNELS.SELECT_FILES, async () => {
+    const SUPPORTED_EXTENSIONS = [
+      'avif', 'png', 'jpg', 'jpeg', 'webp', 'gif', 'tiff', 'bmp',
+      'docx', 'odt', 'pdf', 'txt', 'html', 'rtf',
+      'xlsx', 'ods', 'csv',
+      'pptx', 'odp',
+      'odg', 'svg',
+      'mp3', 'wav', 'flac', 'ogg', 'aac',
+      'mp4', 'avi', 'mkv', 'mov', 'webm',
+    ]
+    const result = await dialog.showOpenDialog(mainWindow, {
+      properties: ['openFile', 'multiSelections'],
+      title: 'Выберите файлы для конвертации',
+      filters: [
+        { name: 'Поддерживаемые файлы', extensions: SUPPORTED_EXTENSIONS },
+        { name: 'Все файлы', extensions: ['*'] },
+      ],
+    })
+    if (!result.canceled) return result.filePaths
+    return []
   })
 
   ipcMain.handle(CHANNELS.GET_OUTPUT_FOLDER, () => {

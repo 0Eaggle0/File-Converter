@@ -1,6 +1,6 @@
 import { readFile, writeFile } from 'fs/promises'
 import { getLibreOfficePath } from '../utils/libreoffice-path'
-import type { ConversionResult } from '../../renderer/src/types'
+import type { ConversionResult } from '../../shared/types'
 
 async function convertViaLibreOffice(
   inputPath: string,

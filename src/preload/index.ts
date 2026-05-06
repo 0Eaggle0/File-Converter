@@ -1,6 +1,6 @@
-import { contextBridge, ipcRenderer } from 'electron'
+import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import { CHANNELS } from '../main/ipc/channels'
-import type { ConversionJob, ConversionResult, ProgressEvent, LibreOfficeStatus } from '../renderer/src/types'
+import type { ConversionJob, ConversionResult, ProgressEvent, LibreOfficeStatus } from '../shared/types'
 
 const api = {
   convertFile: (job: ConversionJob, outputDir: string): Promise<ConversionResult> =>
@@ -11,6 +11,12 @@ const api = {
 
   selectOutputFolder: (): Promise<string | null> =>
     ipcRenderer.invoke(CHANNELS.SELECT_OUTPUT_FOLDER),
+
+  selectFiles: (): Promise<string[]> =>
+    ipcRenderer.invoke(CHANNELS.SELECT_FILES),
+
+  getPathForFile: (file: File): string =>
+    webUtils.getPathForFile(file),
 
   getOutputFolder: (): Promise<string | null> =>
     ipcRenderer.invoke(CHANNELS.GET_OUTPUT_FOLDER),

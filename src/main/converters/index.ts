@@ -6,7 +6,7 @@ import { convertAudio } from './audio.converter'
 import { convertVideo } from './video.converter'
 import { convertDrawing } from './drawing.converter'
 import { resolveOutputPath } from '../utils/file-utils'
-import type { ConversionJob, ConversionResult } from '../../renderer/src/types'
+import type { ConversionJob, ConversionResult } from '../../shared/types'
 
 const OFFICE_FORMATS = new Set(['odt', 'ods', 'odp', 'pptx', 'rtf'])
 const cancelMap = new Map<string, () => void>()

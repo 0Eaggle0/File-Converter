@@ -23,21 +23,13 @@ function onDrop(e: DragEvent) {
       const ext = f.name.split('.').pop()?.toLowerCase() ?? ''
       return ACCEPTED_EXTENSIONS.includes(ext)
     })
-    .map(f => (f as File & { path: string }).path)
+    .map(f => window.api.getPathForFile(f))
   if (valid.length) emit('files', valid)
 }
 
 async function onClick() {
-  const input = document.createElement('input')
-  input.type = 'file'
-  input.multiple = true
-  input.accept = ACCEPTED_EXTENSIONS.map(e => `.${e}`).join(',')
-  input.onchange = () => {
-    const files = Array.from(input.files ?? [])
-    const paths = files.map(f => (f as File & { path: string }).path).filter(Boolean)
-    if (paths.length) emit('files', paths)
-  }
-  input.click()
+  const paths = await window.api.selectFiles()
+  if (paths.length) emit('files', paths)
 }
 </script>
 

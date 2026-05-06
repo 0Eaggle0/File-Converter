@@ -1,5 +1,5 @@
 import sharp from 'sharp'
-import type { ConversionResult } from '../../renderer/src/types'
+import type { ConversionResult } from '../../shared/types'
 
 type SharpFormat = 'jpeg' | 'png' | 'webp' | 'avif' | 'gif' | 'tiff' | 'bmp'
 

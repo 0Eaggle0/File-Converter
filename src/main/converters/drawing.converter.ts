@@ -1,7 +1,7 @@
 import sharp from 'sharp'
 import { getLibreOfficePath } from '../utils/libreoffice-path'
 import { convertOffice } from './office.converter'
-import type { ConversionResult } from '../../renderer/src/types'
+import type { ConversionResult } from '../../shared/types'
 
 const IMAGE_FORMATS = new Set(['png', 'jpg', 'jpeg', 'webp'])
 
@@ -16,7 +16,7 @@ export async function convertDrawing(
   const tgt = targetExt.toLowerCase()
   onProgress(10)
 
-  // SVG → raster via Sharp (no LibreOffice needed)
+  // SVG → raster via Sharp 
   if (src === 'svg' && IMAGE_FORMATS.has(tgt)) {
     try {
       type SharpFormat = 'png' | 'jpeg' | 'webp'

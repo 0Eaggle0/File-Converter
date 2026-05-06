@@ -1,6 +1,6 @@
 import Ffmpeg from 'fluent-ffmpeg'
 import { getFFmpegPath } from '../utils/ffmpeg-path'
-import type { ConversionResult } from '../../renderer/src/types'
+import type { ConversionResult } from '../../shared/types'
 
 const AUDIO_CODEC: Record<string, string[]> = {
   mp3:  ['-codec:a', 'libmp3lame', '-b:a', '192k'],
