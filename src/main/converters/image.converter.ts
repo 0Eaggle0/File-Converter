@@ -1,11 +1,17 @@
 import sharp from 'sharp'
 import type { ConversionResult } from '../../shared/types'
 
-type SharpFormat = 'jpeg' | 'png' | 'webp' | 'avif' | 'gif' | 'tiff' | 'bmp'
-
-const FORMAT_MAP: Record<string, SharpFormat> = {
+/**
+ * Formats sharp can actually write. BMP is absent on purpose — sharp 0.33
+ * supports it neither as input nor as output, so it must not be offered at all.
+ */
+const SHARP_OUTPUT: Record<string, keyof sharp.FormatEnum | 'avif'> = {
   jpg: 'jpeg', jpeg: 'jpeg', png: 'png', webp: 'webp',
-  avif: 'avif', gif: 'gif', tiff: 'tiff', bmp: 'bmp',
+  avif: 'avif', gif: 'gif', tiff: 'tiff',
+}
+
+export function toSharpFormat(ext: string): string | undefined {
+  return SHARP_OUTPUT[ext.toLowerCase()]
 }
 
 export async function convertImage(
@@ -14,16 +20,18 @@ export async function convertImage(
   outputPath: string,
   onProgress: (pct: number) => void,
 ): Promise<ConversionResult> {
-  const fmt = FORMAT_MAP[targetExt.toLowerCase()]
-  if (!fmt) return { success: false, error: `Unsupported image format: ${targetExt}` }
+  const fmt = toSharpFormat(targetExt)
+  if (!fmt) return { success: false, error: `Неподдерживаемый формат изображения: ${targetExt}` }
 
   onProgress(10)
   try {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    await sharp(sourcePath).toFormat(fmt as any).withMetadata().toFile(outputPath)
+    await sharp(sourcePath)
+      .toFormat(fmt as keyof sharp.FormatEnum)
+      .withMetadata()
+      .toFile(outputPath)
     onProgress(100)
     return { success: true, outputPath }
   } catch (err) {
-    return { success: false, error: String(err) }
+    return { success: false, error: err instanceof Error ? err.message : String(err) }
   }
 }

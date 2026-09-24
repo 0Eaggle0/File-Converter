@@ -2,20 +2,11 @@ import { onMounted, onUnmounted } from 'vue'
 import { useConversionStore } from '../stores/conversion'
 
 const BATCH_SIZE = 2
-const TIMEOUT_MS = 5 * 60 * 1000 // 5 min
-
-function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
-  return Promise.race([
-    promise,
-    new Promise<T>((_, reject) =>
-      setTimeout(() => reject(new Error('Превышено время конвертации')), ms)
-    ),
-  ])
-}
 
 export function useConversion() {
   const store = useConversionStore()
   let unsubProgress: (() => void) | null = null
+  let cancelled = false
 
   onMounted(() => {
     unsubProgress = window.api.onProgress(({ jobId, progress }) => {
@@ -27,6 +18,7 @@ export function useConversion() {
 
   async function startConversions(): Promise<void> {
     if (!store.outputFolder) return
+    cancelled = false
     store.setAppStatus('converting')
 
     const queue = [...store.pendingJobs]
@@ -34,40 +26,42 @@ export function useConversion() {
     const worker = async (): Promise<void> => {
       while (queue.length) {
         const job = queue.shift()!
+        // Cancelling must also stop everything still waiting in line, not just
+        // whatever happens to be running at that moment.
+        if (cancelled) {
+          store.markCancelled(job.id)
+          continue
+        }
         store.markConverting(job.id)
         try {
-          // spread to plain object so Vue Proxy doesn't cause IPC serialization issues
-          const plainJob = { ...job }
-          const result = await withTimeout(
-            window.api.convertFile(plainJob, store.outputFolder),
-            TIMEOUT_MS,
-          )
+          // Spread to a plain object so the Vue proxy is not sent over IPC.
+          const result = await window.api.convertFile({ ...job }, store.outputFolder)
           if (result.success && result.outputPath) {
             store.markDone(job.id, result.outputPath)
+          } else if (result.cancelled) {
+            store.markCancelled(job.id)
           } else {
-            store.markFailed(job.id, result.error ?? 'Unknown error')
+            store.markFailed(job.id, result.error ?? 'Неизвестная ошибка')
           }
         } catch (err) {
-          store.markFailed(job.id, String(err))
+          store.markFailed(job.id, err instanceof Error ? err.message : String(err))
         }
       }
     }
 
     try {
-      const workers = Array.from({ length: BATCH_SIZE }, () => worker())
-      await Promise.all(workers)
+      await Promise.all(Array.from({ length: BATCH_SIZE }, () => worker()))
     } finally {
       store.setAppStatus('complete')
     }
   }
 
   function cancelAll(): void {
-    store.jobs.forEach(j => {
-      if (j.status === 'converting' || j.status === 'waiting') {
-        window.api.cancelConversion(j.id)
-      }
-    })
-    store.setAppStatus('complete')
+    cancelled = true
+    for (const job of store.jobs) {
+      if (job.status === 'converting') window.api.cancelConversion(job.id)
+      else if (job.status === 'waiting') store.markCancelled(job.id)
+    }
   }
 
   return { startConversions, cancelAll }

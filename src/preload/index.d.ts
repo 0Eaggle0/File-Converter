@@ -1,17 +1,11 @@
-import type { ConversionJob, ConversionResult, ProgressEvent, LibreOfficeStatus } from '../shared/types'
+import type { Api } from './index'
 
+// Derived from the preload implementation, so the two can no longer drift:
+// a method added there is immediately visible to the renderer's typecheck.
 declare global {
   interface Window {
-    api: {
-      convertFile(job: ConversionJob, outputDir: string): Promise<ConversionResult>
-      cancelConversion(jobId: string): void
-      selectOutputFolder(): Promise<string | null>
-      selectFiles(): Promise<string[]>
-      getPathForFile(file: File): string
-      getOutputFolder(): Promise<string | null>
-      getLibreOfficeStatus(): Promise<LibreOfficeStatus>
-      onProgress(cb: (event: ProgressEvent) => void): () => void
-      windowControl(action: 'minimize' | 'maximize' | 'close'): void
-    }
+    api: Api
   }
 }
+
+export {}

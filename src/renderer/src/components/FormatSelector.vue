@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { getCompatibleTargets, CATEGORY_LABELS } from '../lib/format-registry'
+import { getCompatibleTargets, CATEGORY_LABELS, needsLibreOffice } from '../../../shared/formats'
 import type { FormatCategory } from '../types'
 
 const props = defineProps<{
@@ -33,7 +33,7 @@ const grouped = computed(() => {
     <template v-for="[cat, fmts] in grouped" :key="cat">
       <optgroup :label="CATEGORY_LABELS[cat]">
         <option v-for="f in fmts" :key="f.ext" :value="f.ext">
-          {{ f.label }}{{ f.requiresLibreOffice ? ' *' : '' }}
+          {{ f.label }}{{ needsLibreOffice(sourceExt, f.ext) ? ' *' : '' }}
         </option>
       </optgroup>
     </template>

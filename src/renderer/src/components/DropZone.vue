@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { ACCEPTED_EXTENSIONS } from '../lib/format-registry'
+import { ACCEPTED_EXTENSIONS } from '../../../shared/formats'
 
 const emit = defineEmits<{ files: [paths: string[]] }>()
 const isDragOver = ref(false)

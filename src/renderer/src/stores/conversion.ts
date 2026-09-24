@@ -1,7 +1,12 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { nanoid } from 'nanoid'
-import { getFormatByExt, getCompatibleTargets } from '../lib/format-registry'
+import {
+  getFormatByExt,
+  getCompatibleTargets,
+  needsLibreOffice,
+  normalizeExt,
+} from '../../../shared/formats'
 import type { ConversionJob, AppStatus, LibreOfficeStatus } from '../types'
 
 export const useConversionStore = defineStore('conversion', () => {
@@ -13,19 +18,32 @@ export const useConversionStore = defineStore('conversion', () => {
   const pendingJobs = computed(() => jobs.value.filter(j => j.status === 'waiting'))
   const doneCount = computed(() => jobs.value.filter(j => j.status === 'done').length)
   const failedCount = computed(() => jobs.value.filter(j => j.status === 'failed').length)
+  const cancelledCount = computed(() => jobs.value.filter(j => j.status === 'cancelled').length)
+  const hasRetryable = computed(() =>
+    jobs.value.some(j => j.status === 'failed' || j.status === 'cancelled'),
+  )
   const overallProgress = computed(() => {
     if (!jobs.value.length) return 0
     return Math.round(jobs.value.reduce((s, j) => s + j.progress, 0) / jobs.value.length)
   })
+  const needsLibreOfficeNotice = computed(() =>
+    !libreOfficeStatus.value.available &&
+    jobs.value.some(j => needsLibreOffice(j.sourceExt, j.targetFormat)),
+  )
 
   function addFiles(filePaths: string[]): void {
+    const known = new Set(jobs.value.map(j => j.sourcePath))
+    const added: ConversionJob[] = []
+
     for (const fp of filePaths) {
-      const ext = fp.split('.').pop()?.toLowerCase() ?? ''
+      if (known.has(fp)) continue
+      const ext = normalizeExt(fp.split('.').pop() ?? '')
       const fmt = getFormatByExt(ext)
       if (!fmt) continue
       const targets = getCompatibleTargets(ext)
       if (!targets.length) continue
-      jobs.value.push({
+      known.add(fp)
+      added.push({
         id: nanoid(),
         sourcePath: fp,
         sourceExt: ext,
@@ -37,9 +55,19 @@ export const useConversionStore = defineStore('conversion', () => {
         fileName: fp.split(/[\\/]/).pop() ?? fp,
       })
     }
-    if (jobs.value.length > 0 && appStatus.value === 'idle') {
-      appStatus.value = 'queued'
-    }
+
+    if (!added.length) return
+    jobs.value.push(...added)
+    if (appStatus.value !== 'converting') appStatus.value = 'queued'
+
+    // Sizes come from the main process; the renderer has no filesystem access.
+    window.api.getFileInfo(added.map(j => j.sourcePath)).then(infos => {
+      const bySize = new Map(infos.map(i => [i.path, i.size]))
+      for (const job of jobs.value) {
+        const size = bySize.get(job.sourcePath)
+        if (size !== undefined) job.fileSize = size
+      }
+    })
   }
 
   function removeFile(id: string): void {
@@ -58,12 +86,12 @@ export const useConversionStore = defineStore('conversion', () => {
 
   function markConverting(id: string): void {
     const job = jobs.value.find(j => j.id === id)
-    if (job) { job.status = 'converting'; job.progress = 0 }
+    if (job) { job.status = 'converting'; job.progress = 0; job.errorMessage = undefined }
   }
 
   function updateProgress(id: string, pct: number): void {
     const job = jobs.value.find(j => j.id === id)
-    if (job) job.progress = pct
+    if (job && job.status === 'converting') job.progress = pct
   }
 
   function markDone(id: string, outputPath: string): void {
@@ -74,6 +102,27 @@ export const useConversionStore = defineStore('conversion', () => {
   function markFailed(id: string, error: string): void {
     const job = jobs.value.find(j => j.id === id)
     if (job) { job.status = 'failed'; job.errorMessage = error }
+  }
+
+  function markCancelled(id: string): void {
+    const job = jobs.value.find(j => j.id === id)
+    if (job && job.status !== 'done') {
+      job.status = 'cancelled'
+      job.progress = 0
+      job.errorMessage = undefined
+    }
+  }
+
+  /** Puts failed and cancelled jobs back into the queue so they can be re-run. */
+  function retryFailed(): void {
+    for (const job of jobs.value) {
+      if (job.status === 'failed' || job.status === 'cancelled') {
+        job.status = 'waiting'
+        job.progress = 0
+        job.errorMessage = undefined
+      }
+    }
+    appStatus.value = 'queued'
   }
 
   function setAppStatus(s: AppStatus): void {
@@ -91,9 +140,10 @@ export const useConversionStore = defineStore('conversion', () => {
 
   return {
     jobs, outputFolder, appStatus, libreOfficeStatus,
-    pendingJobs, doneCount, failedCount, overallProgress,
+    pendingJobs, doneCount, failedCount, cancelledCount, hasRetryable,
+    overallProgress, needsLibreOfficeNotice,
     addFiles, removeFile, setTargetFormat, setOutputFolder,
-    markConverting, updateProgress, markDone, markFailed,
-    setAppStatus, reset, setLibreOfficeStatus,
+    markConverting, updateProgress, markDone, markFailed, markCancelled,
+    retryFailed, setAppStatus, reset, setLibreOfficeStatus,
   }
 })

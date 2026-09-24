@@ -1,6 +1,12 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import { CHANNELS } from '../main/ipc/channels'
-import type { ConversionJob, ConversionResult, ProgressEvent, LibreOfficeStatus } from '../shared/types'
+import type {
+  ConversionJob,
+  ConversionResult,
+  FileInfo,
+  ProgressEvent,
+  LibreOfficeStatus,
+} from '../shared/types'
 
 const api = {
   convertFile: (job: ConversionJob, outputDir: string): Promise<ConversionResult> =>
@@ -14,6 +20,9 @@ const api = {
 
   selectFiles: (): Promise<string[]> =>
     ipcRenderer.invoke(CHANNELS.SELECT_FILES),
+
+  getFileInfo: (paths: string[]): Promise<FileInfo[]> =>
+    ipcRenderer.invoke(CHANNELS.GET_FILE_INFO, paths),
 
   getPathForFile: (file: File): string =>
     webUtils.getPathForFile(file),
@@ -33,8 +42,10 @@ const api = {
   windowControl: (action: 'minimize' | 'maximize' | 'close'): void =>
     ipcRenderer.send(CHANNELS.WINDOW_CONTROL, action),
 
-  openOutputFolder: (folderPath: string): Promise<string> =>
-    ipcRenderer.invoke(CHANNELS.OPEN_OUTPUT_FOLDER, folderPath),
+  openOutputFolder: (): Promise<string> =>
+    ipcRenderer.invoke(CHANNELS.OPEN_OUTPUT_FOLDER),
 }
+
+export type Api = typeof api
 
 contextBridge.exposeInMainWorld('api', api)

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, computed, ref } from 'vue'
+import { onMounted, computed } from 'vue'
 import { useConversionStore } from './stores/conversion'
 import { useConversion } from './composables/useConversion'
 import TitleBar from './components/TitleBar.vue'
@@ -31,15 +31,8 @@ function onFiles(paths: string[]) {
 }
 
 function openOutput() {
-  if (store.outputFolder) {
-    window.api.openOutputFolder(store.outputFolder)
-  }
+  window.api.openOutputFolder()
 }
-
-const showLibreWarning = computed(() =>
-  !store.libreOfficeStatus.available &&
-  store.jobs.some(j => j.status === 'failed' && j.errorMessage?.includes('LibreOffice'))
-)
 </script>
 
 <template>
@@ -48,7 +41,7 @@ const showLibreWarning = computed(() =>
 
     <div class="content">
       <!-- LibreOffice banner -->
-      <div v-if="!store.libreOfficeStatus.available && store.jobs.some(j => ['odt','ods','odp','odg','pptx','rtf'].includes(j.sourceExt))" class="lo-banner">
+      <div v-if="store.needsLibreOfficeNotice" class="lo-banner">
         <span>⚠ Для конвертации LibreOffice-форматов установите <a href="https://www.libreoffice.org/" target="_blank">LibreOffice</a></span>
       </div>
 
@@ -94,6 +87,7 @@ const showLibreWarning = computed(() =>
         <div v-if="store.appStatus === 'complete'" class="summary">
           <span class="sum-ok">✓ {{ store.doneCount }} конвертировано</span>
           <span v-if="store.failedCount" class="sum-err">✗ {{ store.failedCount }} ошибок</span>
+          <span v-if="store.cancelledCount" class="sum-muted">⊘ {{ store.cancelledCount }} отменено</span>
         </div>
 
         <!-- Footer actions -->
@@ -105,6 +99,11 @@ const showLibreWarning = computed(() =>
               class="btn secondary"
               @click="openOutput"
             >Открыть папку</button>
+            <button
+              v-if="store.appStatus === 'complete' && store.hasRetryable"
+              class="btn secondary"
+              @click="store.retryFailed()"
+            >Повторить неудачные</button>
             <button
               v-if="store.appStatus === 'complete'"
               class="btn secondary"
@@ -195,6 +194,7 @@ const showLibreWarning = computed(() =>
 }
 .sum-ok { color: var(--success); }
 .sum-err { color: var(--error); }
+.sum-muted { color: var(--text-muted); }
 
 .footer {
   display: flex;

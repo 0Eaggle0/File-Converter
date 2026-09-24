@@ -6,6 +6,8 @@ const iconPath = app.isPackaged
   ? join(process.resourcesPath, 'icon.ico')
   : join(__dirname, '../../resources/icon.ico')
 
+let mainWindow: BrowserWindow | null = null
+
 function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
     width: 960,
@@ -23,9 +25,13 @@ function createWindow(): BrowserWindow {
   })
 
   win.on('ready-to-show', () => win.show())
+  win.on('closed', () => {
+    if (mainWindow === win) mainWindow = null
+  })
 
   win.webContents.setWindowOpenHandler(({ url }) => {
-    shell.openExternal(url)
+    // Only real web links may leave the app; file:// or javascript: must not.
+    if (url.startsWith('https://') || url.startsWith('http://')) shell.openExternal(url)
     return { action: 'deny' }
   })
 
@@ -35,12 +41,15 @@ function createWindow(): BrowserWindow {
     win.loadFile(join(__dirname, '../renderer/index.html'))
   }
 
-  registerHandlers(win)
+  mainWindow = win
   return win
 }
 
 app.whenReady().then(() => {
   app.setAppUserModelId('com.fileconverter.app')
+  // Registered exactly once: ipcMain.handle throws on a second registration,
+  // which used to happen when a window was re-created on macOS 'activate'.
+  registerHandlers(() => mainWindow)
   createWindow()
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()

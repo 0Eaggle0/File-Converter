@@ -1,9 +1,10 @@
+import { readFile } from 'fs/promises'
 import sharp from 'sharp'
 import { getLibreOfficePath } from '../utils/libreoffice-path'
 import { convertOffice } from './office.converter'
+import { toSharpFormat } from './image.converter'
+import { htmlToPdf } from '../utils/html-to-pdf'
 import type { ConversionResult } from '../../shared/types'
-
-const IMAGE_FORMATS = new Set(['png', 'jpg', 'jpeg', 'webp'])
 
 export async function convertDrawing(
   sourcePath: string,
@@ -16,40 +17,33 @@ export async function convertDrawing(
   const tgt = targetExt.toLowerCase()
   onProgress(10)
 
-  // SVG → raster via Sharp 
-  if (src === 'svg' && IMAGE_FORMATS.has(tgt)) {
-    try {
-      type SharpFormat = 'png' | 'jpeg' | 'webp'
-      const fmt = (tgt === 'jpg' ? 'jpeg' : tgt) as SharpFormat
-      await sharp(sourcePath).toFormat(fmt).toFile(outputPath)
-      onProgress(100)
-      return { success: true, outputPath }
-    } catch (err) {
-      return { success: false, error: String(err) }
+  if (src === 'svg') {
+    // sharp rasterises SVG into every format it can write — previously only
+    // png/jpg/webp were handled here and the rest fell through to LibreOffice,
+    // which cannot produce them either.
+    const fmt = toSharpFormat(tgt)
+    if (fmt) {
+      try {
+        await sharp(sourcePath).toFormat(fmt as keyof sharp.FormatEnum).toFile(outputPath)
+        onProgress(100)
+        return { success: true, outputPath }
+      } catch (err) {
+        return { success: false, error: err instanceof Error ? err.message : String(err) }
+      }
+    }
+
+    if (tgt === 'pdf') {
+      try {
+        const svg = await readFile(sourcePath, 'utf8')
+        await htmlToPdf(svg, outputPath, 'body{margin:0}svg{max-width:100%}')
+        onProgress(100)
+        return { success: true, outputPath }
+      } catch (err) {
+        return { success: false, error: err instanceof Error ? err.message : String(err) }
+      }
     }
   }
 
-  // SVG → PDF via Electron printToPDF
-  if (src === 'svg' && tgt === 'pdf') {
-    // Re-use document converter path via HTML wrapping
-    const { BrowserWindow } = await import('electron')
-    const { readFile, writeFile } = await import('fs/promises')
-    try {
-      const svgContent = await readFile(sourcePath, 'utf8')
-      const html = `<!DOCTYPE html><html><body style="margin:0">${svgContent}</body></html>`
-      const win = new BrowserWindow({ show: false, webPreferences: { offscreen: true } })
-      await win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`)
-      const pdfBuf = await win.webContents.printToPDF({ printBackground: true })
-      win.destroy()
-      await writeFile(outputPath, pdfBuf)
-      onProgress(100)
-      return { success: true, outputPath }
-    } catch (err) {
-      return { success: false, error: String(err) }
-    }
-  }
-
-  // ODG → anything (requires LibreOffice)
   if (!getLibreOfficePath()) {
     return {
       success: false,
